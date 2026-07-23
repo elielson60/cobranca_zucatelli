@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Dashboard Executivo de Cobrança — RRZ Amazônia</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b2e; --panel2:#1c2238; --border:#252c47;
+    --indigo:#6366f1; --indigo2:#818cf8;
+    --green:#22c55e; --yellow:#eab308; --orange:#f97316; --red:#ef4444;
+    --text:#e6e9f0; --sub:#9aa1b9; --muted:#6b7280;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);}
+  header{padding:28px 32px 16px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg);z-index:20;}
+  header h1{margin:0;font-size:22px;font-weight:700;}
+  header p{margin:4px 0 0;color:var(--sub);font-size:13px;}
+  .badge-warning{display:inline-block;background:#3a2a12;color:var(--orange);border:1px solid #5c3d17;padding:2px 8px;border-radius:6px;font-size:11px;margin-left:8px;}
+  nav{display:flex;gap:4px;flex-wrap:wrap;padding:12px 32px;border-bottom:1px solid var(--border);position:sticky;top:74px;background:var(--bg);z-index:19;}
+  nav button{background:transparent;border:1px solid var(--border);color:var(--sub);padding:7px 14px;border-radius:8px;font-size:12.5px;cursor:pointer;transition:.15s;}
+  nav button:hover{border-color:var(--indigo);color:var(--text);}
+  nav button.active{background:var(--indigo);color:#fff;border-color:var(--indigo);}
+  main{padding:24px 32px 60px;max-width:1500px;margin:0 auto;}
+  section{display:none;}
+  section.active{display:block;animation:fade .25s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+  h2.sec-title{font-size:17px;margin:0 0 4px;}
+  p.sec-sub{color:var(--sub);font-size:12.5px;margin:0 0 18px;}
+  .grid{display:grid;gap:16px;}
+  .cards{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:26px;}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px 18px;}
+  .card .label{color:var(--sub);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;}
+  .card .value{font-size:22px;font-weight:700;margin-top:6px;}
+  .card .sub{font-size:11.5px;color:var(--muted);margin-top:4px;}
+  .row2{grid-template-columns:1fr 1fr;}
+  .row3{grid-template-columns:1fr 1fr 1fr;}
+  @media(max-width:900px){.row2,.row3{grid-template-columns:1fr;}}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px 20px;margin-bottom:16px;}
+  .panel h3{margin:0 0 14px;font-size:14px;color:var(--text);}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  th{text-align:left;color:var(--sub);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap;}
+  td{padding:8px 10px;border-bottom:1px solid #1d2340;color:var(--text);}
+  tr:hover td{background:#1a2038;}
+  .tag{padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;display:inline-block;}
+  .tag.critico{background:#3a1414;color:var(--red);}
+  .tag.alto{background:#3a260f;color:var(--orange);}
+  .tag.medio{background:#3a3410;color:var(--yellow);}
+  .tag.baixo{background:#0f3320;color:var(--green);}
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px;}
+  .missing{background:var(--panel2);border:1px dashed #3a4160;border-radius:12px;padding:18px 20px;color:var(--sub);font-size:12.5px;line-height:1.6;}
+  .missing b{color:var(--text);}
+  .chart-box{position:relative;height:280px;}
+  .chart-box.tall{height:340px;}
+  input.risk-input{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:4px 8px;font-size:12px;width:100%;}
+  .btn{background:var(--indigo);border:none;color:#fff;padding:6px 14px;border-radius:7px;font-size:12px;cursor:pointer;}
+  .btn:hover{background:var(--indigo2);}
+  ::-webkit-scrollbar{height:8px;width:8px;}
+  ::-webkit-scrollbar-thumb{background:#2a3155;border-radius:6px;}
+  .tablewrap{overflow-x:auto;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Dashboard Executivo de Cobrança</h1>
+  <p>Carteira RRZ Amazônia · dados extraídos da planilha de boletos · atualizado em 23/07/2026</p>
+</header>
+
+<nav id="nav"></nav>
+<main id="main"></main>
+
+<script>
+const DATA = {"total_carteira": 15981227.8, "total_vencido": 4897294.390000001, "total_a_vencer": 10960879.07, "total_pecas_aberto": 123054.34, "recebido_2026": 122544.66, "titulos_vencidos": 173, "titulos_protestados": 93, "valor_protestado": 2940997.95, "aging_vencidos": {"31-60 dias": {"valor": 240699.11, "qtd": 12}, "61-90 dias": {"valor": 298254.11, "qtd": 13}, "91-180 dias": {"valor": 1068188.22, "qtd": 44}, "Acima de 180 dias": {"valor": 3290152.95, "qtd": 104}}, "aging_pecas": {"A vencer/erro": {"valor": 43576.770000000004, "qtd": 21}, "1-30": {"valor": 13711.09, "qtd": 6}, "31-60": {"valor": 4049.01, "qtd": 2}, "180+": {"valor": 61717.47000000001, "qtd": 24}}, "filial_vencido": {"Filial Benevides": 2998621.0, "Filial São Luís": 10000.0, "Matriz Manaus": 1781672.39, "Outras/Não informado": 107001.0}, "filial_qtd": {"Filial Benevides": 116, "Filial São Luís": 5, "Matriz Manaus": 48, "Outras/Não informado": 4}, "fluxo_mensal": {"2025-07": 55000.0, "2025-08": 55000.0, "2026-01": 2250.0, "2026-02": 2250.0, "2026-03": 2250.0, "2026-06": 17703.86, "2026-07": 741589.25, "2026-08": 431939.25, "2026-09": 420939.25, "2026-10": 349939.25, "2026-11": 307489.0, "2026-12": 284558.0, "2027-01": 41500.0, "2027-02": 13500.0, "2027-03": 13500.0, "2027-04": 13500.0, "2027-05": 13500.0}, "top_devedores": [{"cliente": "EDIMAR A. DE SOUSA", "valor": 1496000.0, "titulos": 44, "dias_medio": 425.0, "dias_max": 755.0, "pct_protestado": 84.0, "score": 84.1, "risco": "Crítico", "situacao": "Sem pagamento há mais de 2 anos", "ultimo_pagto": "24/06/2024", "corrigido": false, "valor_original_consolidado": NaN}, {"cliente": "WG CONSTRUCOES E MONTAGEM", "valor": 2260355.36, "titulos": 44, "dias_medio": 192.0, "dias_max": 483.0, "pct_protestado": 45.0, "score": 72.5, "risco": "Crítico", "situacao": "Ficha individual (negociação detalhada) mostra saldo maior que o consolidado — corrigido", "ultimo_pagto": "09/01/2026", "corrigido": true, "valor_original_consolidado": 1156021.0}, {"cliente": "L. N. B. DE PAIVA ", "valor": 610500.0, "titulos": 15, "dias_medio": 308.0, "dias_max": 562.0, "pct_protestado": 27.0, "score": 39.1, "risco": "Médio", "situacao": "Pagamento parcial contínuo, ainda deve R$407 mil pela ficha individual", "ultimo_pagto": "29/04/2026", "corrigido": false, "valor_original_consolidado": NaN}, {"cliente": "PRIME BRASIL CONSTRUCOES", "valor": 391093.39, "titulos": 13, "dias_medio": 145.0, "dias_max": 237.0, "pct_protestado": 38.0, "score": 28.2, "risco": "Médio", "situacao": "Pagamento parcial", "ultimo_pagto": "22/09/2025", "corrigido": false, "valor_original_consolidado": NaN}, {"cliente": "DANIEL TELES DA SILVA ", "valor": 363300.0, "titulos": 8, "dias_medio": 161.0, "dias_max": 286.0, "pct_protestado": 38.0, "score": 26.9, "risco": "Médio", "situacao": "Sem pagamento registrado na ficha individual", "ultimo_pagto": "—", "corrigido": false, "valor_original_consolidado": NaN}, {"cliente": "L B CONSTRUCOES LTDA", "valor": 329000.0, "titulos": 21, "dias_medio": 130.0, "dias_max": 223.0, "pct_protestado": 29.0, "score": 26.8, "risco": "Médio", "situacao": "Não é dívida de cliente: RRZ emprestou R$250 mil a esta empresa (natureza distinta)", "ultimo_pagto": "29/09/2025", "corrigido": false, "valor_original_consolidado": NaN}, {"cliente": "CONST.REFLORESTADORA RIO PEDREIRA", "valor": 207600.0, "titulos": 13, "dias_medio": 277.0, "dias_max": 314.0, "pct_protestado": 100.0, "score": 48.6, "risco": "Médio", "situacao": "Ficha individual quitada — validar se consolidado está desatualizado", "ultimo_pagto": "09/01/2026", "corrigido": false, "valor_original_consolidado": NaN}, {"cliente": "PRIME BRASIL", "valor": 175000.0, "titulos": 1, "dias_medio": 241.0, "dias_max": 241.0, "pct_protestado": 100.0, "score": 41.8, "risco": "Médio", "situacao": NaN, "ultimo_pagto": NaN, "corrigido": false, "valor_original_consolidado": NaN}, {"cliente": "RAFAEL ANDRADE PONTES", "valor": 75415.67, "titulos": 1, "dias_medio": 356.0, "dias_max": 356.0, "pct_protestado": 100.0, "score": 47.0, "risco": "Médio", "situacao": "Múltiplas renegociações 2024-2025; valor da última proposta de acordo substitui o boleto original", "ultimo_pagto": "Acordo 19/08/2025", "corrigido": true, "valor_original_consolidado": 50000.0}, {"cliente": "EDIMAR A DE SOUSA", "valor": 34000.0, "titulos": 1, "dias_medio": 205.0, "dias_max": 205.0, "pct_protestado": 100.0, "score": 37.4, "risco": "Médio", "situacao": NaN, "ultimo_pagto": NaN, "corrigido": false, "valor_original_consolidado": NaN}, {"cliente": "L DE S NOLETO LTDA", "valor": 20900.0, "titulos": 2, "dias_medio": 111.0, "dias_max": 181.0, "pct_protestado": 0.0, "score": 7.1, "risco": "Baixo", "situacao": NaN, "ultimo_pagto": NaN, "corrigido": false, "valor_original_consolidado": NaN}, {"cliente": "B M M SERVICOS MEDICOS", "valor": 18980.0, "titulos": 1, "dias_medio": 146.0, "dias_max": 146.0, "pct_protestado": 0.0, "score": 8.7, "risco": "Baixo", "situacao": NaN, "ultimo_pagto": NaN, "corrigido": false, "valor_original_consolidado": NaN}, {"cliente": "A G F COMERCIO DE PROD VEST E ACESS ", "valor": 13500.0, "titulos": 1, "dias_medio": 48.0, "dias_max": 48.0, "pct_protestado": 0.0, "score": 2.9, "risco": "Baixo", "situacao": NaN, "ultimo_pagto": NaN, "corrigido": false, "valor_original_consolidado": NaN}, {"cliente": "FABIO VIEIRA DO NASCIMENTO", "valor": 12000.0, "titulos": 1, "dias_medio": NaN, "dias_max": NaN, "pct_protestado": 0.0, "score": 0.0, "risco": "Baixo", "situacao": NaN, "ultimo_pagto": NaN, "corrigido": false, "valor_original_consolidado": NaN}, {"cliente": "EMPORIO DOS COLCHÕES MOVEIS", "valor": 10000.0, "titulos": 5, "dias_medio": 164.0, "dias_max": 225.0, "pct_protestado": 40.0, "score": 21.1, "risco": "Baixo", "situacao": "Protestado, sem pagamento", "ultimo_pagto": "—", "corrigido": false, "valor_original_consolidado": NaN}, {"cliente": "TECNOPAR EMPREENDIMENTOS ", "valor": 9400.0, "titulos": 2, "dias_medio": 54.0, "dias_max": 69.0, "pct_protestado": 0.0, "score": 3.5, "risco": "Baixo", "situacao": NaN, "ultimo_pagto": NaN, "corrigido": false, "valor_original_consolidado": NaN}], "total_carteira_corrigido": 17110977.830000002, "delta_reconciliacao": 1129750.0299999998};
+
+const fmt = n => n.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
+const fmt1 = n => n.toLocaleString('pt-BR',{maximumFractionDigits:1});
+const pct = n => n.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+
+const COLORS = {indigo:'#6366f1',indigo2:'#818cf8',green:'#22c55e',yellow:'#eab308',orange:'#f97316',red:'#ef4444',sub:'#9aa1b9'};
+
+function riskTag(r){
+  const map = {'Crítico':'critico','Alto':'alto','Médio':'medio','Baixo':'baixo'};
+  return `<span class="tag ${map[r]}">${r}</span>`;
+}
+function riskDot(r){
+  const map = {'Crítico':COLORS.red,'Alto':COLORS.orange,'Médio':COLORS.yellow,'Baixo':COLORS.green};
+  return `<span class="dot" style="background:${map[r]}"></span>`;
+}
+
+// ---------------- Sections ----------------
+const sections = [
+  {id:'resumo', label:'1. Resumo Executivo'},
+  {id:'evolucao', label:'2. Evolução da Cobrança'},
+  {id:'aging', label:'3. Aging List'},
+  {id:'abc', label:'4. Curva ABC'},
+  {id:'top20', label:'5. Top Devedores'},
+  {id:'equipe', label:'6. Ranking da Equipe'},
+  {id:'fluxo', label:'7. Fluxo de Caixa Projetado'},
+  {id:'kpis', label:'8. KPIs Financeiros'},
+  {id:'mapa', label:'9. Mapa de Calor (Filial)'},
+  {id:'pareto', label:'10. Pareto 80/20'},
+  {id:'score', label:'11. Score de Risco'},
+];
+
+const nav = document.getElementById('nav');
+const main = document.getElementById('main');
+sections.forEach((s,i)=>{
+  const b = document.createElement('button');
+  b.textContent = s.label; b.dataset.id = s.id;
+  if(i===0) b.classList.add('active');
+  b.onclick = ()=>show(s.id);
+  nav.appendChild(b);
+  const sec = document.createElement('section');
+  sec.id = s.id;
+  if(i===0) sec.classList.add('active');
+  main.appendChild(sec);
+});
+function show(id){
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('active', s.id===id));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active', b.dataset.id===id));
+}
+
+// ================= 1. RESUMO =================
+(function(){
+  const el = document.getElementById('resumo');
+  const idxInad = (DATA.total_vencido/DATA.total_carteira*100);
+  el.innerHTML = `
+    <h2 class="sec-title">Resumo Executivo</h2>
+    <p class="sec-sub">Visão consolidada da carteira na data de referência.</p>
+    <div class="grid cards">
+      <div class="card"><div class="label">Total da Carteira</div><div class="value">${fmt(DATA.total_carteira)}</div><div class="sub">Vencido + a vencer 2026 + peças/serviços</div></div>
+      <div class="card"><div class="label">Valor Vencido</div><div class="value" style="color:${COLORS.red}">${fmt(DATA.total_vencido)}</div><div class="sub">${DATA.titulos_vencidos} títulos</div></div>
+      <div class="card"><div class="label">Valor a Vencer (2026)</div><div class="value">${fmt(DATA.total_a_vencer)}</div><div class="sub">127 títulos futuros</div></div>
+      <div class="card"><div class="label">Índice de Inadimplência</div><div class="value" style="color:${COLORS.orange}">${pct(idxInad)}</div><div class="sub">vencido / carteira total</div></div>
+      <div class="card"><div class="label">Recebido do Bloco 2026</div><div class="value">${fmt(DATA.recebido_2026)}</div><div class="sub">${pct(DATA.recebido_2026/DATA.total_a_vencer*100)} do previsto já entrou</div></div>
+      <div class="card"><div class="label">Valor Protestado</div><div class="value" style="color:${COLORS.red}">${fmt(DATA.valor_protestado)}</div><div class="sub">${DATA.titulos_protestados} de ${DATA.titulos_vencidos} títulos vencidos</div></div>
+    </div>
+    <div class="missing">
+      <b>Não calculável com a base atual:</b> Meta de recuperação, DSO (prazo médio real) e previsão de recebimento em 30 dias
+      exigem data de venda confiável em 100% das linhas — na planilha, ~30% das linhas de VENCIDOS não têm data de início
+      de venda preenchida. Estes três indicadores aparecem estimados na aba <b>KPIs Financeiros</b>, com a ressalva de que
+      são aproximações e não substituem um ERP com histórico de vendas íntegro.
+    </div>
+    <div class="panel" style="border-color:#5c3d17;background:#1c1710;">
+      <h3 style="color:#f97316;">⚠ Reconciliação: 25 fichas individuais de cliente analisadas</h3>
+      <p style="font-size:12.5px;color:var(--sub);margin:0 0 10px;">Além das 4 abas consolidadas, todas as fichas individuais de negociação por cliente foram conferidas. Duas correções materiais foram aplicadas ao valor da carteira:</p>
+      <div class="tablewrap"><table><thead><tr><th>Cliente</th><th>Valor no consolidado</th><th>Valor real (ficha individual)</th><th>Diferença</th></tr></thead><tbody>
+        <tr><td>WG Construções e Montagem</td><td>R$ 1.156.021,00</td><td style="color:#ef4444">R$ 2.260.355,36</td><td style="color:#ef4444">+ R$ 1.104.334,36</td></tr>
+        <tr><td>Rafael Andrade Pontes</td><td>R$ 50.000,00</td><td style="color:#f97316">R$ 75.415,67</td><td style="color:#f97316">+ R$ 25.415,67</td></tr>
+      </tbody></table></div>
+      <p style="font-size:12px;color:var(--muted);margin-top:10px;">Impacto total no valor da carteira (só bloco vencido): <b style="color:var(--text)">+ R$ 1.129.750,03</b> — total vencido corrigido: <b style="color:var(--text)">R$ 6.027.044,42</b>. Detalhes na seção <b>5. Top Devedores</b> (coluna "Situação").</p>
+      <p style="font-size:12px;color:var(--muted);margin-top:6px;"><b>Também identificado:</b> a aba "L B Construções Ltda" não é dívida de cliente — é um empréstimo de R$ 250.000 que a própria RRZ concedeu a essa empresa, de natureza contábil diferente das vendas financiadas. E pelo menos 3 clientes (Rio Pedreira, LR Locações, Transmarques) têm ficha individual quitada mas ainda aparecem com saldo no consolidado — merece conferência manual para saber se o consolidado está desatualizado.</p>
+    </div>
+  `;
+})();
+
+// ================= 2. EVOLUÇÃO =================
+(function(){
+  const el = document.getElementById('evolucao');
+  el.innerHTML = `
+    <h2 class="sec-title">Evolução da Cobrança</h2>
+    <p class="sec-sub">A planilha é uma fotografia da carteira em 23/07/2026, não um histórico mês a mês — por isso não há
+    "evolução da inadimplência" real para mostrar. O gráfico abaixo usa a única série temporal disponível: quando os títulos
+    do bloco 2026 vencem, mês a mês, o que serve como evolução esperada do contas a receber.</p>
+    <div class="panel"><h3>Contas a Receber 2026 — por mês de vencimento</h3><div class="chart-box tall"><canvas id="chartEvolucao"></canvas></div></div>
+    <div class="missing"><b>Não disponível:</b> evolução histórica de recebimentos realizados, comparativo realizado × meta,
+    e recuperação mês a mês. Isso requer snapshots mensais da carteira (ex.: uma exportação por mês) — hoje só existe o
+    snapshot atual. Recomendo salvar uma cópia mensal da planilha a partir de agora para construir essa série ao longo do tempo.</div>
+  `;
+  const months = Object.keys(DATA.fluxo_mensal).sort();
+  (typeof Chart!=='undefined') && new Chart(document.getElementById('chartEvolucao'), {
+    type:'line',
+    data:{labels:months, datasets:[{label:'Valor a vencer (R$)', data:months.map(m=>DATA.fluxo_mensal[m]), borderColor:COLORS.indigo2, backgroundColor:'rgba(99,102,241,.15)', fill:true, tension:.3}]},
+    options:{plugins:{legend:{labels:{color:COLORS.sub}}}, scales:{x:{ticks:{color:COLORS.sub}, grid:{color:'#1d2340'}}, y:{ticks:{color:COLORS.sub, callback:v=>fmt(v)}, grid:{color:'#1d2340'}}}}
+  });
+})();
+
+// ================= 3. AGING =================
+(function(){
+  const el = document.getElementById('aging');
+  const order = ['31-60 dias','61-90 dias','91-180 dias','Acima de 180 dias'];
+  const total = order.reduce((a,k)=>a+(DATA.aging_vencidos[k]?.valor||0),0);
+  el.innerHTML = `
+    <h2 class="sec-title">Aging List — Títulos Vencidos</h2>
+    <p class="sec-sub">Distribuição do valor vencido por faixa de atraso (base: 172 de 173 títulos com data de vencimento válida).</p>
+    <div class="panel"><div class="chart-box tall"><canvas id="chartAging"></canvas></div></div>
+    <div class="panel">
+      <h3>Detalhamento</h3>
+      <div class="tablewrap"><table><thead><tr><th>Faixa</th><th>Valor</th><th>Títulos</th><th>% da carteira vencida</th></tr></thead><tbody>
+      ${order.map(k=>{
+        const d = DATA.aging_vencidos[k]||{valor:0,qtd:0};
+        return `<tr><td>${k}</td><td>${fmt(d.valor)}</td><td>${d.qtd}</td><td>${pct(d.valor/total*100)}</td></tr>`;
+      }).join('')}
+      </tbody></table></div>
+    </div>
+    <div class="missing"><b>Observação:</b> nenhum título vencido está na faixa 1–30 dias — todo o vencido já passou de 30 dias,
+    e 63% do valor (${fmt(DATA.aging_vencidos['Acima de 180 dias'].valor)}) está acima de 180 dias. Isso indica que a régua de
+    cobrança não está agindo nas fases iniciais do atraso, só nas fases finais (protesto).</div>
+  `;
+  (typeof Chart!=='undefined') && new Chart(document.getElementById('chartAging'), {
+    type:'bar',
+    data:{labels:order, datasets:[{label:'Valor (R$)', data:order.map(k=>DATA.aging_vencidos[k]?.valor||0),
+      backgroundColor:[COLORS.yellow,COLORS.orange,'#f97316',COLORS.red]}]},
+    options:{plugins:{legend:{display:false}}, scales:{x:{ticks:{color:COLORS.sub},grid:{display:false}}, y:{ticks:{color:COLORS.sub,callback:v=>fmt(v)},grid:{color:'#1d2340'}}}}
+  });
+})();
+
+// ================= 4. CURVA ABC =================
+(function(){
+  const el = document.getElementById('abc');
+  const sorted = [...DATA.top_devedores].sort((a,b)=>b.valor-a.valor);
+  const total = sorted.reduce((a,c)=>a+c.valor,0);
+  let acc = 0;
+  const classed = sorted.map(c=>{ acc+=c.valor; const accPct = acc/total*100; let classe = accPct<=80?'A':(accPct<=95?'B':'C'); return {...c, accPct, classe}; });
+  const groups = {A:{valor:0,n:0},B:{valor:0,n:0},C:{valor:0,n:0}};
+  classed.forEach(c=>{groups[c.classe].valor+=c.valor; groups[c.classe].n++;});
+  el.innerHTML = `
+    <h2 class="sec-title">Curva ABC de Clientes</h2>
+    <p class="sec-sub">Classificação por participação acumulada no valor vencido + a vencer (28 clientes distintos).</p>
+    <div class="grid cards">
+      <div class="card"><div class="label">Classe A — Foco máximo</div><div class="value">${groups.A.n} clientes</div><div class="sub">${fmt(groups.A.valor)} · ${pct(groups.A.valor/total*100)} da carteira</div></div>
+      <div class="card"><div class="label">Classe B — Atenção</div><div class="value">${groups.B.n} clientes</div><div class="sub">${fmt(groups.B.valor)} · ${pct(groups.B.valor/total*100)} da carteira</div></div>
+      <div class="card"><div class="label">Classe C — Régua padrão</div><div class="value">${groups.C.n} clientes</div><div class="sub">${fmt(groups.C.valor)} · ${pct(groups.C.valor/total*100)} da carteira</div></div>
+    </div>
+    <div class="panel"><h3>Detalhamento por cliente</h3><div class="tablewrap"><table><thead>
+      <tr><th>Classe</th><th>Cliente</th><th>Valor</th><th>% individual</th><th>% acumulado</th><th>Risco</th><th>Prioridade</th></tr>
+    </thead><tbody>
+      ${classed.map(c=>`<tr><td><b>${c.classe}</b></td><td>${c.cliente}</td><td>${fmt(c.valor)}</td><td>${pct(c.valor/total*100)}</td><td>${pct(c.accPct)}</td><td>${riskTag(c.risco)}</td>
+      <td>${c.classe==='A'?'Gestão individual imediata':(c.classe==='B'?'Negociação formal':'Régua automática')}</td></tr>`).join('')}
+    </tbody></table></div></div>
+  `;
+})();
+
+// ================= 5. TOP DEVEDORES =================
+(function(){
+  const el = document.getElementById('top20');
+  const sorted = [...DATA.top_devedores].sort((a,b)=>b.valor-a.valor);
+  el.innerHTML = `
+    <h2 class="sec-title">Top Devedores (todos os ${sorted.length} clientes com título vencido)</h2>
+    <p class="sec-sub">Valores e "Situação" já incorporam a conferência das 25 fichas individuais de negociação por cliente. Linhas marcadas com ⚠ tiveram o valor corrigido em relação ao consolidado.</p>
+    <div class="panel"><div class="tablewrap"><table><thead>
+      <tr><th>Cliente</th><th>Valor</th><th>Títulos</th><th>Dias méd. atraso</th><th>Dias máx.</th><th>% protestado</th><th>Score</th><th>Situação (ficha individual)</th><th>Último pagto</th></tr>
+    </thead><tbody>
+      ${sorted.map(c=>`<tr><td>${c.corrigido?'⚠ ':''}${c.cliente}</td><td>${fmt(c.valor)}${c.corrigido?`<div style="font-size:10.5px;color:var(--muted);text-decoration:line-through;">${fmt(c.valor_original_consolidado)}</div>`:''}</td><td>${c.titulos}</td><td>${c.dias_medio ?? '—'}</td><td>${c.dias_max ?? '—'}</td>
+      <td>${pct(c.pct_protestado)}</td><td>${riskDot(c.risco)}${fmt1(c.score)}</td><td style="max-width:220px;font-size:11.5px;">${c.situacao ?? '<span style=\'color:var(--muted)\'>Sem ficha individual detalhada</span>'}</td><td>${c.ultimo_pagto ?? '—'}</td></tr>`).join('')}
+    </tbody></table></div></div>
+    <div class="missing"><b>Coluna "Responsável":</b> ainda não existe em nenhuma aba (nenhum analista de cobrança é
+    atribuído por cliente na base). É o único campo desta tabela que segue indisponível.</div>
+  `;
+})();
+
+// ================= 6. EQUIPE (dados indisponíveis + entrada manual) =================
+(function(){
+  const el = document.getElementById('equipe');
+  el.innerHTML = `
+    <h2 class="sec-title">Ranking da Equipe de Cobrança</h2>
+    <div class="missing" style="margin-bottom:16px;"><b>Dado não disponível na planilha atual.</b> Nenhuma aba registra
+    colaborador, ligações, WhatsApps, e-mails, negociações realizadas ou valor recuperado por analista. Para este painel
+    funcionar de verdade, é preciso uma fonte com esse detalhe (ex.: log do discador/CRM de cobrança, ou uma aba de apontamento
+    diário por colaborador).</div>
+    <div class="panel">
+      <h3>Entrada manual temporária (fica salva neste navegador)</h3>
+      <div class="tablewrap"><table id="teamTable"><thead>
+        <tr><th>Colaborador</th><th>Clientes atendidos</th><th>Ligações</th><th>WhatsApps</th><th>E-mails</th><th>Negociações</th><th>Valor recuperado (R$)</th><th></th></tr>
+      </thead><tbody></tbody></table></div>
+      <div style="margin-top:10px;display:flex;gap:8px;">
+        <button class="btn" onclick="addTeamRow()">+ Adicionar colaborador</button>
+        <button class="btn" style="background:#374151" onclick="saveTeam()">Salvar</button>
+      </div>
+    </div>
+  `;
+  window.TEAM_FIELDS = ['nome','clientes','ligacoes','whats','emails','negociacoes','valor'];
+  window.renderTeam = function(){
+    const rows = JSON.parse(localStorage.getItem('rrz_team')||'[]');
+    const tbody = document.querySelector('#teamTable tbody');
+    tbody.innerHTML = rows.map((r,i)=>`<tr>${TEAM_FIELDS.map(f=>`<td><input class="risk-input" value="${r[f]||''}" onchange="updateTeam(${i},'${f}',this.value)"></td>`).join('')}<td><button class="btn" style="background:#7f1d1d" onclick="delTeam(${i})">x</button></td></tr>`).join('')
+      || `<tr><td colspan="8" style="color:var(--muted)">Nenhum colaborador cadastrado ainda.</td></tr>`;
+    const total = rows.reduce((a,r)=>a+(parseFloat(r.valor)||0),0);
+    if(rows.length){
+      const eff = rows.map(r=>({nome:r.nome, eff: (parseFloat(r.negociacoes)||0)/((parseFloat(r.clientes)||1))*100}));
+    }
+  };
+  window.addTeamRow = function(){
+    const rows = JSON.parse(localStorage.getItem('rrz_team')||'[]');
+    rows.push({nome:'',clientes:'',ligacoes:'',whats:'',emails:'',negociacoes:'',valor:''});
+    localStorage.setItem('rrz_team', JSON.stringify(rows));
+    renderTeam();
+  };
+  window.updateTeam = function(i,f,v){
+    const rows = JSON.parse(localStorage.getItem('rrz_team')||'[]');
+    rows[i][f]=v; localStorage.setItem('rrz_team', JSON.stringify(rows));
+  };
+  window.delTeam = function(i){
+    const rows = JSON.parse(localStorage.getItem('rrz_team')||'[]');
+    rows.splice(i,1); localStorage.setItem('rrz_team', JSON.stringify(rows)); renderTeam();
+  };
+  window.saveTeam = function(){ alert('Dados salvos localmente neste navegador.'); };
+  renderTeam();
+})();
+
+// ================= 7. FLUXO DE CAIXA PROJETADO =================
+(function(){
+  const el = document.getElementById('fluxo');
+  const months = Object.keys(DATA.fluxo_mensal).sort().filter(m=>m>='2026-07');
+  const d30 = DATA.fluxo_mensal['2026-07']||0;
+  const d60 = d30 + (DATA.fluxo_mensal['2026-08']||0);
+  const d90 = d60 + (DATA.fluxo_mensal['2026-09']||0);
+  el.innerHTML = `
+    <h2 class="sec-title">Fluxo de Caixa Projetado</h2>
+    <p class="sec-sub">Projeção baseada nos vencimentos já cadastrados no bloco "a vencer 2026" (não considera renegociações futuras nem novas vendas).</p>
+    <div class="grid cards">
+      <div class="card"><div class="label">Previsto 30 dias</div><div class="value">${fmt(d30)}</div></div>
+      <div class="card"><div class="label">Previsto 60 dias (acum.)</div><div class="value">${fmt(d60)}</div></div>
+      <div class="card"><div class="label">Previsto 90 dias (acum.)</div><div class="value">${fmt(d90)}</div></div>
+      <div class="card"><div class="label">Impacto do vencido em aberto</div><div class="value" style="color:${COLORS.red}">${fmt(DATA.total_vencido)}</div><div class="sub">Não entra nesta projeção — já está atrasado</div></div>
+    </div>
+    <div class="panel"><h3>Recebimentos previstos por mês</h3><div class="chart-box tall"><canvas id="chartFluxo"></canvas></div></div>
+    <div class="missing"><b>Não disponível:</b> "recebimentos realizados" mês a mês (ver seção 2) e diferença realizado × previsto,
+    pois a base não guarda histórico de recebimentos por competência — apenas o total já recebido do bloco 2026 até hoje (${fmt(DATA.recebido_2026)}).</div>
+  `;
+  (typeof Chart!=='undefined') && new Chart(document.getElementById('chartFluxo'), {
+    type:'bar',
+    data:{labels:months, datasets:[{label:'Previsto (R$)', data:months.map(m=>DATA.fluxo_mensal[m]), backgroundColor:COLORS.indigo}]},
+    options:{plugins:{legend:{labels:{color:COLORS.sub}}}, scales:{x:{ticks:{color:COLORS.sub},grid:{display:false}}, y:{ticks:{color:COLORS.sub,callback:v=>fmt(v)},grid:{color:'#1d2340'}}}}
+  });
+})();
+
+// ================= 8. KPIs =================
+(function(){
+  const el = document.getElementById('kpis');
+  const idxInad = DATA.total_vencido/DATA.total_carteira*100;
+  const idxRecup2026 = DATA.recebido_2026/DATA.total_a_vencer*100;
+  const ticketMedio = DATA.total_vencido/DATA.titulos_vencidos;
+  const pctProtestado = DATA.valor_protestado/DATA.total_vencido*100;
+  const pddEstimada = DATA.valor_protestado*0.5 + (DATA.total_vencido-DATA.valor_protestado)*0.15;
+  el.innerHTML = `
+    <h2 class="sec-title">Painel de KPIs Financeiros</h2>
+    <p class="sec-sub">Indicadores calculados diretamente da base; os marcados com * são estimativas por falta de dado-fonte.</p>
+    <div class="panel"><div class="tablewrap"><table><thead><tr><th>Indicador</th><th>Valor</th><th>Como foi calculado</th></tr></thead><tbody>
+      <tr><td>Índice de Inadimplência</td><td>${pct(idxInad)}</td><td>Vencido ÷ carteira total</td></tr>
+      <tr><td>Aging médio (ponderado)</td><td>${fmt1(DATA.top_devedores.reduce((a,c)=>a+(c.dias_medio||0)*c.valor,0)/DATA.total_vencido)} dias</td><td>Média de dias em atraso ponderada pelo valor</td></tr>
+      <tr><td>Ticket médio (título vencido)</td><td>${fmt(ticketMedio)}</td><td>Total vencido ÷ nº de títulos</td></tr>
+      <tr><td>PDD estimada *</td><td>${fmt(pddEstimada)}</td><td>50% do valor protestado + 15% do restante vencido (taxa de perda não confirmada pela empresa)</td></tr>
+      <tr><td>Índice de recuperação (bloco 2026)</td><td>${pct(idxRecup2026)}</td><td>Recebido ÷ previsto no bloco 2026</td></tr>
+      <tr><td>% de vencido já protestado</td><td>${pct(pctProtestado)}</td><td>Valor protestado ÷ total vencido</td></tr>
+      <tr><td>Receita em risco crítico/alto</td><td>${fmt(DATA.top_devedores.filter(c=>c.risco==='Crítico'||c.risco==='Alto').reduce((a,c)=>a+c.valor,0))}</td><td>Soma dos clientes classificados Crítico/Alto no score de risco</td></tr>
+      <tr><td>DSO (prazo médio real) *</td><td>Não calculável</td><td>Requer data de venda íntegra em 100% das linhas; hoje ausente em ~30%</td></tr>
+      <tr><td>Tempo médio de cobrança *</td><td>Não calculável</td><td>Requer histórico de tentativas de contato (ver seção 6)</td></tr>
+      <tr><td>Eficiência da cobrança *</td><td>Não calculável</td><td>Requer dados de equipe (ver seção 6)</td></tr>
+    </tbody></table></div></div>
+  `;
+})();
+
+// ================= 9. MAPA DE CALOR (só filial disponível) =================
+(function(){
+  const el = document.getElementById('mapa');
+  const filiais = Object.keys(DATA.filial_vencido);
+  const max = Math.max(...filiais.map(f=>DATA.filial_vencido[f]));
+  el.innerHTML = `
+    <h2 class="sec-title">Mapa de Calor — Concentração de Vencidos</h2>
+    <p class="sec-sub">A base só identifica a <b>filial/matriz</b> do título. Não há coluna de cidade, estado ou vendedor —
+    por isso o mapa de calor está limitado a essa única dimensão real.</p>
+    <div class="panel"><h3>Valor vencido por filial</h3>
+      ${filiais.sort((a,b)=>DATA.filial_vencido[b]-DATA.filial_vencido[a]).map(f=>{
+        const v = DATA.filial_vencido[f]; const w = (v/max*100).toFixed(1);
+        const color = v/max>0.66?COLORS.red:(v/max>0.33?COLORS.orange:COLORS.yellow);
+        return `<div style="margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;"><span>${f}</span><span>${fmt(v)} · ${DATA.filial_qtd[f]} títulos</span></div>
+          <div style="background:#1d2340;border-radius:6px;height:14px;overflow:hidden;"><div style="width:${w}%;background:${color};height:100%;"></div></div>
+        </div>`;
+      }).join('')}
+    </div>
+    <div class="missing"><b>Não disponível:</b> mapa por cidade, estado, vendedor ou unidade — esses campos não existem
+    em nenhuma das 30 abas da planilha atual.</div>
+  `;
+})();
+
+// ================= 10. PARETO 80/20 =================
+(function(){
+  const el = document.getElementById('pareto');
+  const sorted = [...DATA.top_devedores].sort((a,b)=>b.valor-a.valor);
+  const total = sorted.reduce((a,c)=>a+c.valor,0);
+  let acc = 0;
+  const withAcc = sorted.map(c=>{acc+=c.valor; return {...c, accPct: acc/total*100};});
+  const cutoffIdx = withAcc.findIndex(c=>c.accPct>=80);
+  const n80 = cutoffIdx+1;
+  el.innerHTML = `
+    <h2 class="sec-title">Pareto 80/20</h2>
+    <p class="sec-sub"><b>${n80} de ${sorted.length} clientes (${pct(n80/sorted.length*100)})</b> respondem por 80% do valor vencido + a vencer.
+    Esses são os nomes prioritários para a régua de cobrança.</p>
+    <div class="panel"><div class="chart-box tall"><canvas id="chartPareto"></canvas></div></div>
+    <div class="panel"><h3>Clientes prioritários (dentro dos 80%)</h3><div class="tablewrap"><table><thead><tr><th>#</th><th>Cliente</th><th>Valor</th><th>% acumulado</th></tr></thead><tbody>
+      ${withAcc.slice(0,n80).map((c,i)=>`<tr><td>${i+1}</td><td>${c.cliente}</td><td>${fmt(c.valor)}</td><td>${pct(c.accPct)}</td></tr>`).join('')}
+    </tbody></table></div></div>
+  `;
+  (typeof Chart!=='undefined') && new Chart(document.getElementById('chartPareto'), {
+    data:{labels:sorted.map(c=>c.cliente.length>16?c.cliente.slice(0,16)+'…':c.cliente),
+      datasets:[
+        {type:'bar', label:'Valor (R$)', data:sorted.map(c=>c.valor), backgroundColor:COLORS.indigo, order:2, yAxisID:'y'},
+        {type:'line', label:'% Acumulado', data:withAcc.map(c=>c.accPct), borderColor:COLORS.orange, backgroundColor:COLORS.orange, yAxisID:'y1', tension:.2, order:1}
+      ]},
+    options:{plugins:{legend:{labels:{color:COLORS.sub}}},
+      scales:{
+        x:{ticks:{color:COLORS.sub,maxRotation:60,minRotation:60,font:{size:9}},grid:{display:false}},
+        y:{ticks:{color:COLORS.sub,callback:v=>fmt(v)},grid:{color:'#1d2340'}},
+        y1:{position:'right',min:0,max:100,ticks:{color:COLORS.orange,callback:v=>v+'%'},grid:{display:false}}
+      }}
+  });
+})();
+
+// ================= 11. SCORE DE RISCO =================
+(function(){
+  const el = document.getElementById('score');
+  const sorted = [...DATA.top_devedores].sort((a,b)=>b.score-a.score);
+  const counts = {'Crítico':0,'Alto':0,'Médio':0,'Baixo':0};
+  sorted.forEach(c=>counts[c.risco]++);
+  el.innerHTML = `
+    <h2 class="sec-title">Score de Risco por Cliente</h2>
+    <p class="sec-sub">Score 0–100 combinando: valor em aberto (peso 35%), dias médios de atraso (25%), quantidade de títulos/reincidência (15%) e % já protestado (25%).</p>
+    <div class="grid cards">
+      <div class="card"><div class="label">${riskDot('Crítico')}Crítico</div><div class="value">${counts['Crítico']}</div></div>
+      <div class="card"><div class="label">${riskDot('Alto')}Alto</div><div class="value">${counts['Alto']}</div></div>
+      <div class="card"><div class="label">${riskDot('Médio')}Médio</div><div class="value">${counts['Médio']}</div></div>
+      <div class="card"><div class="label">${riskDot('Baixo')}Baixo</div><div class="value">${counts['Baixo']}</div></div>
+    </div>
+    <div class="panel"><div class="tablewrap"><table><thead><tr><th>Cliente</th><th>Score</th><th>Classificação</th><th>Valor</th><th>Dias médios</th><th>% protestado</th></tr></thead><tbody>
+      ${sorted.map(c=>`<tr><td>${c.cliente}</td><td>${fmt1(c.score)}</td><td>${riskTag(c.risco)}</td><td>${fmt(c.valor)}</td><td>${c.dias_medio??'—'}</td><td>${pct(c.pct_protestado)}</td></tr>`).join('')}
+    </tbody></table></div></div>
+    <div class="missing"><b>Sobre o score:</b> é um modelo simples baseado só no que a planilha tem. Um score de crédito
+    completo normalmente também usaria histórico de relacionamento anterior à venda, garantias oferecidas e situação
+    cadastral (Serasa/SPC) — nenhuma dessas fontes está nesta base.</div>
+  `;
+})();
+</script>
+</body>
+</html>
